@@ -632,6 +632,10 @@ function draw() {
     const css = getComputedStyle(document.documentElement);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, view.width, view.height);
+    if (format === "jpg") {
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(view.fx, view.fy, view.fw, view.fh);
+    }
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(image, view.tx, view.ty, image.width * view.scale, image.height * view.scale);
 
@@ -733,7 +737,7 @@ async function loadFile(file) {
 
     if (image) image.close();
     image = bitmap;
-    baseName = file.name.replace(/\.[^.]+$/, "");
+    baseName = file.name.replace(/\.[^.]+$/, "") || "image";
     sourceFormat = EXTENSION[fileKind(file)];
     zoom = 1;
     $("zoom").value = 100;
@@ -775,6 +779,7 @@ $("preset").addEventListener("change", applyPreset);
 
 document.querySelectorAll(".chip").forEach(chip => chip.addEventListener("click", () => {
     applyFormat(chip.dataset.format);
+    draw();
     schedule();
 }));
 
@@ -811,6 +816,15 @@ stage.addEventListener("wheel", e => {
     const rect = stage.getBoundingClientRect();
     setZoom(zoom * Math.exp(-e.deltaY * 0.0015), e.clientX - rect.left, e.clientY - rect.top);
 }, { passive: false });
+
+stage.addEventListener("dblclick", () => {
+    zoom = 1;
+    $("zoom").value = 100;
+    view.scale = coverScale();
+    centerView();
+    draw();
+    schedule();
+});
 
 $("download").addEventListener("click", async () => {
     const blob = await encode();
@@ -851,6 +865,11 @@ $("editor").addEventListener("drop", e => {
 $("fileInput").addEventListener("change", () => {
     if ($("fileInput").files[0]) loadFile($("fileInput").files[0]);
     $("fileInput").value = "";
+});
+
+window.addEventListener("paste", e => {
+    const item = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith("image/"));
+    if (item) loadFile(item.getAsFile());
 });
 
 window.addEventListener("resize", () => {
