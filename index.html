@@ -565,8 +565,14 @@ let job = 0;
 // the frame is the part that gets exported
 const view = { width: 0, height: 0, fx: 0, fy: 0, fw: 0, fh: 0, scale: 1, tx: 0, ty: 0 };
 
+function validSide(value) {
+    const n = Number(value);
+    return Number.isInteger(n) && n >= 1 && n <= MAX_SIDE;
+}
+
 function outputSize() {
-    return { width: Number($("width").value), height: Number($("height").value) };
+    const clamp = el => Math.min(MAX_SIDE, Math.max(1, Math.round(Number(el.value) || 1)));
+    return { width: clamp($("width")), height: clamp($("height")) };
 }
 
 function formatSize(bytes) {
@@ -737,6 +743,8 @@ async function loadFile(file) {
 }
 
 function reset() {
+    clearTimeout(updateTimeout);
+    job++;
     image.close();
     image = null;
     $("editor").hidden = true;
@@ -749,12 +757,21 @@ $("preset").replaceChildren(...Object.entries(PRESETS)
     .map(([key, { label }]) => new Option(label, key)));
 $("preset").addEventListener("change", applyPreset);
 
-["width", "height"].forEach(id => $(id).addEventListener("input", () => {
-    const value = Number($(id).value);
-    if (!Number.isInteger(value) || value < 1 || value > MAX_SIDE) return;
-    layout();
-    schedule();
-}));
+["width", "height"].forEach(id => {
+    $(id).addEventListener("input", () => {
+        if (!validSide($("width").value) || !validSide($("height").value)) return;
+        layout();
+        schedule();
+    });
+    $(id).addEventListener("blur", () => {
+        if (validSide($(id).value)) return;
+        const { width, height } = outputSize();
+        $("width").value = width;
+        $("height").value = height;
+        layout();
+        schedule();
+    });
+});
 
 document.querySelectorAll(".chip").forEach(chip => chip.addEventListener("click", () => {
     applyFormat(chip.dataset.format);
