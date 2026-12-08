@@ -256,6 +256,8 @@ select {
     display: none;
 }
 
+select:disabled,
+select:disabled + .i,
 .size input:disabled,
 input[type="range"]:disabled {
     opacity: 0.5;
@@ -466,6 +468,14 @@ input[type="range"]:disabled {
         </div>
 
         <div class="row">
+            <label for="ratio">Ratio</label>
+            <span class="select">
+                <select id="ratio"></select>
+                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6l6 -6" /></svg>
+            </span>
+        </div>
+
+        <div class="row">
             <label for="width">Size</label>
             <span class="size">
                 <input type="number" id="width" min="1" max="4096" aria-label="Width in pixels">
@@ -537,6 +547,20 @@ const PRESETS = {
     avatar: { label: "Profile picture", width: 512, height: 512, formats: ["jpg", "png", "webp"] }
 };
 
+const RATIOS = {
+    original: { label: "Original" },
+    free: { label: "Free" },
+    "16:9": { label: "16:9", ratio: 16 / 9 },
+    "9:16": { label: "9:16", ratio: 9 / 16 },
+    "5:4": { label: "5:4", ratio: 5 / 4 },
+    "4:5": { label: "4:5", ratio: 4 / 5 },
+    "4:3": { label: "4:3", ratio: 4 / 3 },
+    "3:4": { label: "3:4", ratio: 3 / 4 },
+    "3:2": { label: "3:2", ratio: 3 / 2 },
+    "2:3": { label: "2:3", ratio: 2 / 3 },
+    "1:1": { label: "Square", ratio: 1 }
+};
+
 const MIME = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" };
 const EXTENSION = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 const EXTENSION_TYPES = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
@@ -546,6 +570,7 @@ const MARGIN = 24;
 const MAX_FRAME_HEIGHT = 340;
 const UPDATE_DELAY = 150;
 const NOTICE_DELAY = 5000;
+const SNAP = 6;
 
 const $ = id => document.getElementById(id);
 const stage = $("stage");
@@ -558,6 +583,8 @@ let format = "png";
 let sourceFormat = "png";
 let zoom = 1;
 let drag = null;
+let snapX = false;
+let snapY = false;
 let noticeTimeout = null;
 let updateTimeout = null;
 let job = 0;
@@ -650,6 +677,26 @@ function draw() {
     ctx.strokeStyle = css.getPropertyValue("--accent");
     ctx.lineWidth = 2;
     ctx.strokeRect(view.fx, view.fy, view.fw, view.fh);
+
+    if (snapX || snapY) {
+        const mx = Math.round(view.fx + view.fw / 2) + 0.5;
+        const my = Math.round(view.fy + view.fh / 2) + 0.5;
+        const strokeGuides = () => {
+            ctx.beginPath();
+            if (snapX) { ctx.moveTo(mx, view.fy); ctx.lineTo(mx, view.fy + view.fh); }
+            if (snapY) { ctx.moveTo(view.fx, my); ctx.lineTo(view.fx + view.fw, my); }
+            ctx.stroke();
+        };
+        ctx.lineWidth = 3;
+        ctx.globalAlpha = 0.35;
+        ctx.strokeStyle = css.getPropertyValue("--background");
+        strokeGuides();
+        ctx.lineWidth = 1;
+        ctx.globalAlpha = 0.85;
+        ctx.strokeStyle = css.getPropertyValue("--accent");
+        strokeGuides();
+        ctx.globalAlpha = 1;
+    }
 }
 
 function setZoom(next, px = view.fx + view.fw / 2, py = view.fy + view.fh / 2) {
@@ -715,12 +762,52 @@ function applyFormat(next) {
     $("quality").disabled = format === "png";
 }
 
+function activeRatio() {
+    if (!preset.free) return null;
+    const key = $("ratio").value;
+    if (key === "original") return image.width / image.height;
+    return RATIOS[key].ratio || null;
+}
+
+function syncRatio(changed) {
+    const r = activeRatio();
+    if (!r) return;
+    let value = Number($(changed).value);
+    const other = changed === "width" ? "height" : "width";
+    let next = changed === "width" ? value / r : value * r;
+    if (next > MAX_SIDE) {
+        next = MAX_SIDE;
+        value = changed === "width" ? next * r : next / r;
+        $(changed).value = Math.max(1, Math.round(value));
+    }
+    $(other).value = Math.max(1, Math.round(next));
+}
+
+function applyRatio() {
+    const r = activeRatio();
+    if (!r) return;
+    let w, h;
+    if (image.width / image.height > r) {
+        h = image.height;
+        w = h * r;
+    } else {
+        w = image.width;
+        h = w / r;
+    }
+    const fit = Math.min(1, MAX_SIDE / Math.max(w, h));
+    $("width").value = Math.max(1, Math.round(w * fit));
+    $("height").value = Math.max(1, Math.round(h * fit));
+    layout();
+    schedule();
+}
+
 function applyPreset() {
     preset = PRESETS[$("preset").value];
     const fit = Math.min(1, MAX_SIDE / Math.max(image.width, image.height));
     $("width").value = preset.free ? Math.round(image.width * fit) : preset.width;
     $("height").value = preset.free ? Math.round(image.height * fit) : preset.height;
-    $("width").disabled = $("height").disabled = !preset.free;
+    $("ratio").value = "original";
+    $("ratio").disabled = $("width").disabled = $("height").disabled = !preset.free;
     applyFormat(preset.free ? sourceFormat : preset.formats[0]);
     layout();
     schedule();
@@ -761,8 +848,12 @@ $("preset").replaceChildren(...Object.entries(PRESETS)
     .map(([key, { label }]) => new Option(label, key)));
 $("preset").addEventListener("change", applyPreset);
 
+$("ratio").replaceChildren(...Object.entries(RATIOS).map(([key, { label }]) => new Option(label, key)));
+$("ratio").addEventListener("change", applyRatio);
+
 ["width", "height"].forEach(id => {
     $(id).addEventListener("input", () => {
+        if (validSide($(id).value)) syncRatio(id);
         if (!validSide($("width").value) || !validSide($("height").value)) return;
         layout();
         schedule();
@@ -772,6 +863,7 @@ $("preset").addEventListener("change", applyPreset);
         const { width, height } = outputSize();
         $("width").value = width;
         $("height").value = height;
+        syncRatio(id);
         layout();
         schedule();
     });
@@ -791,23 +883,31 @@ $("quality").addEventListener("input", () => {
 $("zoom").addEventListener("input", () => setZoom($("zoom").value / 100));
 
 stage.addEventListener("pointerdown", e => {
-    drag = { x: e.clientX, y: e.clientY };
+    drag = { x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty };
     stage.setPointerCapture(e.pointerId);
     stage.classList.add("dragging");
 });
 
 stage.addEventListener("pointermove", e => {
     if (!drag) return;
-    view.tx += e.clientX - drag.x;
-    view.ty += e.clientY - drag.y;
-    drag = { x: e.clientX, y: e.clientY };
-    clampView();
+    const cx = view.fx + (view.fw - image.width * view.scale) / 2;
+    const cy = view.fy + (view.fh - image.height * view.scale) / 2;
+    const rawX = Math.min(view.fx, Math.max(view.fx + view.fw - image.width * view.scale, drag.tx + e.clientX - drag.x));
+    const rawY = Math.min(view.fy, Math.max(view.fy + view.fh - image.height * view.scale, drag.ty + e.clientY - drag.y));
+    snapX = image.width * view.scale > view.fw + 1 && Math.abs(rawX - cx) < SNAP;
+    snapY = image.height * view.scale > view.fh + 1 && Math.abs(rawY - cy) < SNAP;
+    view.tx = snapX ? cx : rawX;
+    view.ty = snapY ? cy : rawY;
     draw();
     schedule();
 });
 
 ["pointerup", "pointercancel"].forEach(evt => stage.addEventListener(evt, () => {
     drag = null;
+    if (snapX || snapY) {
+        snapX = snapY = false;
+        draw();
+    }
     stage.classList.remove("dragging");
 }));
 
