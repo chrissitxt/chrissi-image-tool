@@ -190,6 +190,11 @@ input {
     cursor: grabbing;
 }
 
+/* crosshair cursor so it's easier to aim the censor box: https://developer.mozilla.org/en-US/docs/Web/CSS/cursor */
+#stage.censoring {
+    cursor: crosshair;
+}
+
 .row {
     display: flex;
     align-items: center;
@@ -266,6 +271,8 @@ input[type="range"]:disabled {
 
 .chips {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 8px;
 }
 
@@ -374,6 +381,70 @@ input[type="range"]:disabled {
     box-shadow: inset 0 0 0 1px var(--sub);
 }
 
+.groups {
+    margin-top: 16px;
+}
+
+.group {
+    border-top: 1px solid var(--highlight);
+}
+
+.group:last-child {
+    border-bottom: 1px solid var(--highlight);
+}
+
+.group-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 12px 0;
+    color: var(--accent);
+}
+
+.group-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.9em;
+    color: var(--sub);
+    font-variant-numeric: tabular-nums;
+}
+
+.group-toggle .i {
+    color: var(--sub);
+    transition: transform 0.3s var(--spring);
+}
+
+.group.open .group-toggle .i {
+    transform: rotate(180deg);
+}
+
+/* 0fr -> 1fr trick to smoothly collapse stuff w/ unknown height: https://developer.mozilla.org/en-US/docs/Web/CSS/grid-template-rows */
+.group-wrap {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.3s var(--ease);
+}
+
+.group.open .group-wrap {
+    grid-template-rows: 1fr;
+}
+
+.group-inner {
+    overflow: hidden;
+}
+
+.group-body {
+    padding-bottom: 16px;
+}
+
+.group-body .row:first-child {
+    margin-top: 4px;
+}
+
 .faq {
     margin-top: 32px;
 }
@@ -433,6 +504,33 @@ input[type="range"]:disabled {
     margin-top: 12px;
 }
 
+.shortcuts {
+    list-style: none;
+    padding: 0;
+}
+
+.shortcuts li {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.shortcuts li + li {
+    margin-top: 8px;
+}
+
+/* kbd tag for shortcut keys: https://developer.mozilla.org/en-US/docs/Web/HTML/Element/kbd */
+kbd {
+    font: inherit;
+    font-size: 0.9em;
+    padding: 1px 7px;
+    border-radius: 6px;
+    background: var(--background);
+    color: var(--accent);
+}
+
 .credit {
     margin-top: 32px;
 }
@@ -446,7 +544,7 @@ input[type="range"]:disabled {
         <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp">
         <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 8h.01" /><path d="M12.5 21h-6.5a3 3 0 0 1 -3 -3v-12a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v6.5" /><path d="M3 16l5 -5c.928 -.893 2.072 -.893 3 0l3.5 3.5" /><path d="M14 14l1 -1c.679 -.653 1.473 -.829 2.214 -.526" /><path d="M19 22v-6" /><path d="M22 19l-3 -3l-3 3" /></svg>
         <span>Drop an image here, or click to browse</span>
-        <span class="sub">JPEG, PNG, WebP · resize, crop, convert and compress</span>
+        <span class="sub">JPEG, PNG, WebP · resize, crop, censor, convert and compress</span>
     </label>
 
     <p class="sub" id="notice" role="status" hidden></p>
@@ -459,44 +557,103 @@ input[type="range"]:disabled {
             <input type="range" id="zoom" min="100" max="800" value="100" aria-label="Zoom">
         </div>
 
-        <div class="row">
-            <label for="preset">Preset</label>
-            <span class="select">
-                <select id="preset"></select>
-                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6l6 -6" /></svg>
-            </span>
-        </div>
+        <div class="groups">
+            <div class="group" id="cropGroup">
+                <button class="group-toggle" type="button" aria-expanded="false">
+                    <span>Crop &amp; size</span>
+                    <span class="group-meta">
+                        <span id="cropSummary"></span>
+                        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6l6 -6" /></svg>
+                    </span>
+                </button>
+                <div class="group-wrap"><div class="group-inner"><div class="group-body">
+                    <div class="row">
+                        <label for="preset">Preset</label>
+                        <span class="select">
+                            <select id="preset"></select>
+                            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6l6 -6" /></svg>
+                        </span>
+                    </div>
 
-        <div class="row">
-            <label for="ratio">Ratio</label>
-            <span class="select">
-                <select id="ratio"></select>
-                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6l6 -6" /></svg>
-            </span>
-        </div>
+                    <div class="row">
+                        <label for="ratio">Ratio</label>
+                        <span class="select">
+                            <select id="ratio"></select>
+                            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6l6 -6" /></svg>
+                        </span>
+                    </div>
 
-        <div class="row">
-            <label for="width">Size</label>
-            <span class="size">
-                <input type="number" id="width" min="1" max="4096" aria-label="Width in pixels">
-                ×
-                <input type="number" id="height" min="1" max="4096" aria-label="Height in pixels">
-            </span>
-        </div>
+                    <div class="row">
+                        <label for="width">Size</label>
+                        <span class="size">
+                            <input type="number" id="width" min="1" max="4096" aria-label="Width in pixels">
+                            ×
+                            <input type="number" id="height" min="1" max="4096" aria-label="Height in pixels">
+                        </span>
+                    </div>
+                </div></div></div>
+            </div>
 
-        <div class="row">
-            <span>Format</span>
-            <span class="chips" id="formats">
-                <button class="chip" type="button" data-format="png" aria-pressed="false">PNG</button>
-                <button class="chip" type="button" data-format="jpg" aria-pressed="false">JPG</button>
-                <button class="chip" type="button" data-format="webp" aria-pressed="false">WebP</button>
-            </span>
-        </div>
+            <div class="group" id="censorGroup">
+                <button class="group-toggle" type="button" aria-expanded="false">
+                    <span>Censor</span>
+                    <span class="group-meta">
+                        <span id="censorSummary">Off</span>
+                        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6l6 -6" /></svg>
+                    </span>
+                </button>
+                <div class="group-wrap"><div class="group-inner"><div class="group-body">
+                    <div class="row">
+                        <span>Mode</span>
+                        <span class="chips" id="censor">
+                            <button class="chip" type="button" data-censor="off" aria-pressed="true">Off</button>
+                            <button class="chip" type="button" data-censor="black" aria-pressed="false">Black</button>
+                            <button class="chip" type="button" data-censor="pixel" aria-pressed="false">Pixel</button>
+                            <button class="chip" type="button" data-censor="blur" aria-pressed="false">Blur</button>
+                        </span>
+                    </div>
 
-        <div class="row">
-            <label for="quality">Quality</label>
-            <input type="range" id="quality" min="10" max="100" value="90">
-            <output id="qualityValue" for="quality">90</output>
+                    <div class="row">
+                        <label for="strength">Strength</label>
+                        <input type="range" id="strength" min="1" max="10" value="6" disabled>
+                        <output id="strengthValue" for="strength">6</output>
+                    </div>
+
+                    <div class="row">
+                        <span class="sub" id="censorHint">Pick a mode and drag on the image</span>
+                        <span class="chips">
+                            <button class="chip" id="undoCensor" type="button" disabled>Undo</button>
+                            <button class="chip" id="clearCensor" type="button" disabled>Clear</button>
+                        </span>
+                    </div>
+                </div></div></div>
+            </div>
+
+            <div class="group" id="exportGroup">
+                <button class="group-toggle" type="button" aria-expanded="false">
+                    <span>Export</span>
+                    <span class="group-meta">
+                        <span id="exportSummary"></span>
+                        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6l6 -6" /></svg>
+                    </span>
+                </button>
+                <div class="group-wrap"><div class="group-inner"><div class="group-body">
+                    <div class="row">
+                        <span>Format</span>
+                        <span class="chips" id="formats">
+                            <button class="chip" type="button" data-format="png" aria-pressed="false">PNG</button>
+                            <button class="chip" type="button" data-format="jpg" aria-pressed="false">JPG</button>
+                            <button class="chip" type="button" data-format="webp" aria-pressed="false">WebP</button>
+                        </span>
+                    </div>
+
+                    <div class="row">
+                        <label for="quality">Quality</label>
+                        <input type="range" id="quality" min="10" max="100" value="90">
+                        <output id="qualityValue" for="quality">90</output>
+                    </div>
+                </div></div></div>
+            </div>
         </div>
 
         <p class="row meter sub" id="meter" data-ok="true">
@@ -527,7 +684,24 @@ input[type="range"]:disabled {
             </button>
             <div class="faq-wrap"><div class="faq-inner"><div class="faq-answer">
                 <p>Pick an image, drag it to move it and use the slider or the mouse wheel to zoom. The bright frame is what gets exported. Everything runs in your browser on a canvas, nothing gets uploaded.</p>
+                <p>To hide private parts, open Censor, pick Black, Pixel or Blur and drag over the area. You can click any box afterwards to tweak its strength live. Black removes the pixels completely, so it's the safest pick for sensitive text like passwords or emails.</p>
                 <p>Because the image is redrawn, all metadata like camera info and GPS is dropped automatically. The size shown updates live while you change the format or quality, so you can stay under a platform's limit.</p>
+            </div></div></div>
+        </div>
+
+        <div class="faq-item">
+            <button class="faq-question" type="button" aria-expanded="false">
+                Shortcuts
+                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6l6 -6" /></svg>
+            </button>
+            <div class="faq-wrap"><div class="faq-inner"><div class="faq-answer">
+                <ul class="shortcuts">
+                    <li><span>Paste image from clipboard</span><kbd>Ctrl + V</kbd></li>
+                    <li><span>Reset zoom &amp; position</span><kbd>Double-click</kbd></li>
+                    <li><span>Undo last censor area</span><kbd>Ctrl + Z</kbd></li>
+                    <li><span>Remove selected area</span><kbd>Backspace</kbd></li>
+                    <li><span>Exit censor mode</span><kbd>Esc</kbd></li>
+                </ul>
             </div></div></div>
         </div>
     </div>
@@ -589,6 +763,13 @@ let noticeTimeout = null;
 let updateTimeout = null;
 let job = 0;
 
+// active censor mode ("off", "black", "pixel", "blur") + drawn boxes
+let censor = "off";
+// store boxes in original img px bc then they stay put when u zoom or crop
+let censors = [];
+let draft = null;
+let selected = -1;
+
 // the frame is the part that gets exported
 const view = { width: 0, height: 0, fx: 0, fy: 0, fw: 0, fh: 0, scale: 1, tx: 0, ty: 0 };
 
@@ -634,6 +815,105 @@ function centerView() {
     view.ty = view.fy + (view.fh - image.height * view.scale) / 2;
 }
 
+function stageToImage(clientX, clientY) {
+    const rect = stage.getBoundingClientRect();
+    // undo pan (tx, ty) + scale to get real coords on the original img
+    return {
+        x: Math.min(image.width, Math.max(0, (clientX - rect.left - view.tx) / view.scale)),
+        y: Math.min(image.height, Math.max(0, (clientY - rect.top - view.ty) / view.scale))
+    };
+}
+
+function normalizeBox(a, b, mode, strength) {
+    // lets u drag in any direction (right-to-left, bottom-to-top, etc.)
+    return {
+        x: Math.min(a.x, b.x),
+        y: Math.min(a.y, b.y),
+        w: Math.abs(b.x - a.x),
+        h: Math.abs(b.y - a.y),
+        mode,
+        strength
+    };
+}
+
+function findBoxAt(pt) {
+    // loop backwards so overlapping boxes grab the top one
+    for (let i = censors.length - 1; i >= 0; i--) {
+        const b = censors[i];
+        if (pt.x >= b.x && pt.x <= b.x + b.w && pt.y >= b.y && pt.y <= b.y + b.h) return i;
+    }
+    return -1;
+}
+
+// draws all censor boxes on either the preview or the export canvas
+function drawCensors(targetCtx, list, ox, oy, scaleX, scaleY) {
+    const longest = Math.max(image.width, image.height);
+
+    for (const box of list) {
+        if (box.w < 1 || box.h < 1) continue;
+        const dx = ox + box.x * scaleX;
+        const dy = oy + box.y * scaleY;
+        const dw = box.w * scaleX;
+        const dh = box.h * scaleY;
+
+        if (box.mode === "black") {
+            targetCtx.fillStyle = "#000";
+            targetCtx.fillRect(dx, dy, dw, dh);
+            continue;
+        }
+
+        if (box.mode === "pixel") {
+            // scale block size w/ the img so strength feels similar on small & huge pics
+            const block = Math.max(4, Math.round(longest * (0.004 + box.strength * 0.0025)));
+            const tiny = document.createElement("canvas");
+            tiny.width = Math.max(1, Math.round(box.w / block));
+            tiny.height = Math.max(1, Math.round(box.h / block));
+            tiny.getContext("2d").drawImage(image, box.x, box.y, box.w, box.h, 0, 0, tiny.width, tiny.height);
+
+            targetCtx.save();
+            // turn off smoothing so scaling back up gives sharp pixel blocks: https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/imageSmoothingEnabled
+            targetCtx.imageSmoothingEnabled = false;
+            targetCtx.drawImage(tiny, dx, dy, dw, dh);
+            targetCtx.restore();
+            continue;
+        }
+
+        if (box.mode === "blur") {
+            const baseRadius = Math.max(4, longest * (0.004 + box.strength * 0.0022));
+            const radius = Math.max(2, baseRadius * ((scaleX + scaleY) / 2));
+
+            // soft scaled-down layer underneath covers img edges + acts as fallback if ctx.filter isn't supported
+            const step = Math.max(4, Math.round(baseRadius * 1.4));
+            const tiny = document.createElement("canvas");
+            tiny.width = Math.max(1, Math.round(box.w / step));
+            tiny.height = Math.max(1, Math.round(box.h / step));
+            tiny.getContext("2d").drawImage(image, box.x, box.y, box.w, box.h, 0, 0, tiny.width, tiny.height);
+
+            targetCtx.save();
+            // clip keeps the blur inside the box only: https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/clip
+            targetCtx.beginPath();
+            targetCtx.rect(dx, dy, dw, dh);
+            targetCtx.clip();
+
+            targetCtx.imageSmoothingEnabled = true;
+            targetCtx.drawImage(tiny, dx, dy, dw, dh);
+
+            if ("filter" in targetCtx) {
+                // grab a bit extra around the box so blur doesn't fade out near the edges
+                const pad = Math.ceil(baseRadius * 2);
+                const sx = Math.max(0, box.x - pad);
+                const sy = Math.max(0, box.y - pad);
+                const sw = Math.min(image.width, box.x + box.w + pad) - sx;
+                const sh = Math.min(image.height, box.y + box.h + pad) - sy;
+                // canvas filter works basically like css filter(): https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/filter
+                targetCtx.filter = `blur(${radius.toFixed(1)}px)`;
+                targetCtx.drawImage(image, sx, sy, sw, sh, ox + sx * scaleX, oy + sy * scaleY, sw * scaleX, sh * scaleY);
+            }
+            targetCtx.restore();
+        }
+    }
+}
+
 function layout() {
     const { width, height } = outputSize();
     const available = $("editor").clientWidth;
@@ -651,6 +931,7 @@ function layout() {
     stage.style.width = view.width + "px";
     stage.style.height = view.height + "px";
     centerView();
+    syncSummaries();
     draw();
 }
 
@@ -666,6 +947,11 @@ function draw() {
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(image, view.tx, view.ty, image.width * view.scale, image.height * view.scale);
 
+    const activeBoxes = draft ? [...censors, draft] : censors;
+    if (activeBoxes.length) {
+        drawCensors(ctx, activeBoxes, view.tx, view.ty, view.scale, view.scale);
+    }
+
     ctx.globalAlpha = 0.65;
     ctx.fillStyle = css.getPropertyValue("--background");
     ctx.beginPath();
@@ -677,6 +963,27 @@ function draw() {
     ctx.strokeStyle = css.getPropertyValue("--accent");
     ctx.lineWidth = 2;
     ctx.strokeRect(view.fx, view.fy, view.fw, view.fh);
+
+    // dashed border around the box u're drawing or editing rn
+    const outlineBox = draft || (selected >= 0 ? censors[selected] : null);
+    if (outlineBox) {
+        const bx = view.tx + outlineBox.x * view.scale;
+        const by = view.ty + outlineBox.y * view.scale;
+        const bw = outlineBox.w * view.scale;
+        const bh = outlineBox.h * view.scale;
+        ctx.save();
+        ctx.lineWidth = 3;
+        ctx.globalAlpha = 0.5;
+        ctx.strokeStyle = css.getPropertyValue("--background");
+        ctx.strokeRect(bx, by, bw, bh);
+        // dashed line on top of a soft bg stroke so it's readable on light & dark spots: https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/setLineDash
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.5;
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = css.getPropertyValue("--accent");
+        ctx.strokeRect(bx, by, bw, bh);
+        ctx.restore();
+    }
 
     if (snapX || snapY) {
         const mx = Math.round(view.fx + view.fw / 2) + 0.5;
@@ -723,12 +1030,16 @@ async function encode() {
         outCtx.fillRect(0, 0, width, height);
     }
     outCtx.imageSmoothingQuality = "high";
-    outCtx.drawImage(
-        image,
-        (view.fx - view.tx) / view.scale, (view.fy - view.ty) / view.scale,
-        view.fw / view.scale, view.fh / view.scale,
-        0, 0, width, height
-    );
+    const srcX = (view.fx - view.tx) / view.scale;
+    const srcY = (view.fy - view.ty) / view.scale;
+    const srcW = view.fw / view.scale;
+    const srcH = view.fh / view.scale;
+    outCtx.drawImage(image, srcX, srcY, srcW, srcH, 0, 0, width, height);
+    if (censors.length) {
+        const scaleX = width / srcW;
+        const scaleY = height / srcH;
+        drawCensors(outCtx, censors, -srcX * scaleX, -srcY * scaleY, scaleX, scaleY);
+    }
     return new Promise(resolve => out.toBlob(resolve, MIME[format], Number($("quality").value) / 100));
 }
 
@@ -753,13 +1064,73 @@ async function update() {
         : "Over the limit, lower the quality or pick a smaller size";
 }
 
+function syncSummaries() {
+    const { width, height } = outputSize();
+    $("cropSummary").textContent = preset.free ? `${width} × ${height}` : preset.label;
+
+    const modeLabels = { off: "Off", black: "Black", pixel: "Pixel", blur: "Blur" };
+    const count = censors.length;
+    if (count && censor !== "off") {
+        $("censorSummary").textContent = `${count} ${count === 1 ? "area" : "areas"} · ${modeLabels[censor]}`;
+    } else if (count) {
+        $("censorSummary").textContent = `${count} ${count === 1 ? "area" : "areas"}`;
+    } else {
+        $("censorSummary").textContent = modeLabels[censor];
+    }
+
+    $("exportSummary").textContent = format === "png"
+        ? "PNG"
+        : `${format.toUpperCase()} · ${$("quality").value}%`;
+}
+
 function applyFormat(next) {
     format = next;
-    document.querySelectorAll(".chip").forEach(chip => {
+    document.querySelectorAll("#formats .chip").forEach(chip => {
         chip.setAttribute("aria-pressed", chip.dataset.format === format);
         chip.disabled = !preset.formats.includes(chip.dataset.format);
     });
     $("quality").disabled = format === "png";
+    syncSummaries();
+}
+
+function syncCensorTools() {
+    const hasBoxes = censors.length > 0;
+    const box = selected >= 0 ? censors[selected] : null;
+    const canAdjust = (box && box.mode !== "black") || (censor === "pixel" || censor === "blur");
+    $("strength").disabled = !canAdjust;
+    if (box && box.mode !== "black") {
+        $("strength").value = box.strength;
+        $("strengthValue").textContent = box.strength;
+    }
+    $("undoCensor").disabled = !hasBoxes;
+    $("undoCensor").textContent = box && selected < censors.length - 1 ? "Remove" : "Undo";
+    $("clearCensor").disabled = !hasBoxes;
+
+    if (box) {
+        $("censorHint").textContent = box.mode === "black"
+            ? "Drag box to move · Backspace to remove"
+            : "Drag box to move · slide strength live";
+    } else if (censor !== "off") {
+        $("censorHint").textContent = hasBoxes
+            ? "Drag to add · click a box to edit"
+            : "Drag on the image to hide an area";
+    } else {
+        $("censorHint").textContent = "Pick a mode and drag on the image";
+    }
+    syncSummaries();
+}
+
+function applyCensor(next) {
+    censor = next;
+    if (censor === "off") selected = -1;
+    document.querySelectorAll("#censor .chip").forEach(chip => {
+        chip.setAttribute("aria-pressed", chip.dataset.censor === censor);
+    });
+    stage.classList.toggle("censoring", censor !== "off");
+    stage.setAttribute("aria-label", censor === "off"
+        ? "Crop area, drag to move the image"
+        : "Censor mode, drag over an area to hide it");
+    syncCensorTools();
 }
 
 function activeRatio() {
@@ -827,6 +1198,10 @@ async function loadFile(file) {
     baseName = file.name.replace(/\.[^.]+$/, "") || "image";
     sourceFormat = EXTENSION[fileKind(file)];
     zoom = 1;
+    censors = [];
+    draft = null;
+    selected = -1;
+    applyCensor("off");
     $("zoom").value = 100;
     $("dropzone").hidden = true;
     $("editor").hidden = false;
@@ -838,8 +1213,26 @@ function reset() {
     job++;
     image.close();
     image = null;
+    censors = [];
+    draft = null;
+    selected = -1;
+    applyCensor("off");
     $("editor").hidden = true;
     $("dropzone").hidden = false;
+}
+
+function removeCensor(index) {
+    if (index < 0 || index >= censors.length) return;
+    censors.splice(index, 1);
+    selected = censors.length ? Math.min(selected, censors.length - 1) : -1;
+    syncCensorTools();
+    draw();
+    schedule();
+}
+
+function undoLastCensor() {
+    if (!censors.length) return;
+    removeCensor(censors.length - 1);
 }
 
 // no preset stays first, the rest is sorted by name
@@ -869,27 +1262,118 @@ $("ratio").addEventListener("change", applyRatio);
     });
 });
 
-document.querySelectorAll(".chip").forEach(chip => chip.addEventListener("click", () => {
+document.querySelectorAll("#formats .chip").forEach(chip => chip.addEventListener("click", () => {
     applyFormat(chip.dataset.format);
     draw();
     schedule();
 }));
 
+document.querySelectorAll("#censor .chip").forEach(chip => chip.addEventListener("click", () => {
+    applyCensor(chip.dataset.censor);
+    draw();
+}));
+
+$("strength").addEventListener("input", () => {
+    const val = Number($("strength").value);
+    $("strengthValue").textContent = val;
+    // live preview: update the selected pixel/blur box right away while sliding
+    if (selected >= 0 && censors[selected] && censors[selected].mode !== "black") {
+        censors[selected].strength = val;
+        draw();
+        schedule();
+    }
+});
+
+$("undoCensor").addEventListener("click", () => {
+    if (selected >= 0) {
+        removeCensor(selected);
+    } else {
+        undoLastCensor();
+    }
+});
+
+$("clearCensor").addEventListener("click", () => {
+    censors = [];
+    selected = -1;
+    syncCensorTools();
+    draw();
+    schedule();
+});
+
+// shortcuts: https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/key
+window.addEventListener("keydown", e => {
+    if (!image || e.target.closest("input, select, textarea")) return;
+
+    if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "z") {
+        if (!censors.length) return;
+        e.preventDefault();
+        undoLastCensor();
+        return;
+    }
+
+    if ((e.key === "Backspace" || e.key === "Delete") && selected >= 0) {
+        e.preventDefault();
+        removeCensor(selected);
+        return;
+    }
+
+    if (e.key === "Escape" && (censor !== "off" || selected >= 0)) {
+        selected = -1;
+        applyCensor("off");
+        draw();
+    }
+});
+
 $("quality").addEventListener("input", () => {
     $("qualityValue").textContent = $("quality").value;
+    syncSummaries();
     schedule();
 });
 
 $("zoom").addEventListener("input", () => setZoom($("zoom").value / 100));
 
 stage.addEventListener("pointerdown", e => {
-    drag = { x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty };
+    // keeps drag events firing even if the cursor leaves the canvas: https://developer.mozilla.org/en-US/docs/Web/API/Element/setPointerCapture
     stage.setPointerCapture(e.pointerId);
+
+    if (censor !== "off") {
+        const start = stageToImage(e.clientX, e.clientY);
+        const sel = selected >= 0 ? censors[selected] : null;
+        // drag inside the selected box to move it, drag anywhere else to make a new one
+        if (sel && start.x >= sel.x && start.x <= sel.x + sel.w && start.y >= sel.y && start.y <= sel.y + sel.h) {
+            drag = { type: "move", index: selected, start, ox: sel.x, oy: sel.y, clientX: e.clientX, clientY: e.clientY };
+            stage.classList.add("dragging");
+            return;
+        }
+        drag = { type: "censor", start, clientX: e.clientX, clientY: e.clientY };
+        draft = normalizeBox(start, start, censor, Number($("strength").value));
+        return;
+    }
+
+    drag = { type: "pan", x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty };
     stage.classList.add("dragging");
 });
 
 stage.addEventListener("pointermove", e => {
     if (!drag) return;
+
+    if (drag.type === "move") {
+        const current = stageToImage(e.clientX, e.clientY);
+        const box = censors[drag.index];
+        // keep the box inside the img bounds
+        box.x = Math.min(image.width - box.w, Math.max(0, drag.ox + current.x - drag.start.x));
+        box.y = Math.min(image.height - box.h, Math.max(0, drag.oy + current.y - drag.start.y));
+        draw();
+        return;
+    }
+
+    if (drag.type === "censor") {
+        const current = stageToImage(e.clientX, e.clientY);
+        draft = normalizeBox(drag.start, current, censor, Number($("strength").value));
+        draw();
+        return;
+    }
+
     const cx = view.fx + (view.fw - image.width * view.scale) / 2;
     const cy = view.fy + (view.fh - image.height * view.scale) / 2;
     const rawX = Math.min(view.fx, Math.max(view.fx + view.fw - image.width * view.scale, drag.tx + e.clientX - drag.x));
@@ -902,7 +1386,33 @@ stage.addEventListener("pointermove", e => {
     schedule();
 });
 
-["pointerup", "pointercancel"].forEach(evt => stage.addEventListener(evt, () => {
+["pointerup", "pointercancel"].forEach(evt => stage.addEventListener(evt, e => {
+    if (!drag) return;
+
+    if (drag.type === "move") {
+        drag = null;
+        stage.classList.remove("dragging");
+        schedule();
+        return;
+    }
+
+    if (drag.type === "censor") {
+        // quick tap picks an existing box (or deselects), real drag saves the new box
+        const moved = Math.hypot(e.clientX - drag.clientX, e.clientY - drag.clientY);
+        if (evt === "pointerup" && draft && moved >= 4 && draft.w >= 1 && draft.h >= 1) {
+            censors.push(draft);
+            selected = censors.length - 1;
+        } else if (evt === "pointerup" && moved < 4) {
+            selected = findBoxAt(drag.start);
+        }
+        draft = null;
+        drag = null;
+        syncCensorTools();
+        draw();
+        schedule();
+        return;
+    }
+
     drag = null;
     if (snapX || snapY) {
         snapX = snapY = false;
@@ -918,6 +1428,8 @@ stage.addEventListener("wheel", e => {
 }, { passive: false });
 
 stage.addEventListener("dblclick", () => {
+    // don't reset zoom on dblclick while censoring
+    if (censor !== "off") return;
     zoom = 1;
     $("zoom").value = 100;
     view.scale = coverScale();
@@ -940,6 +1452,20 @@ $("download").addEventListener("click", async () => {
 });
 
 $("reset").addEventListener("click", reset);
+
+document.querySelectorAll(".group-toggle").forEach(btn => {
+    btn.addEventListener("click", () => {
+        const group = btn.closest(".group");
+        const isOpen = group.classList.toggle("open");
+        btn.setAttribute("aria-expanded", isOpen);
+        // turn censor off when closing the tab so u don't accidentally draw boxes when trying to pan
+        if (group.id === "censorGroup" && !isOpen && (censor !== "off" || selected >= 0)) {
+            selected = -1;
+            applyCensor("off");
+            draw();
+        }
+    });
+});
 
 document.querySelectorAll(".faq-question").forEach(btn => {
     btn.addEventListener("click", () => {
